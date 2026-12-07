@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zip-Löser für LinkedIn Zip: Erklärung und Bedienungsanleitung</title>
+<meta name="description" content="Tampermonkey-Userscript, das das LinkedIn-Spiel Zip ausliest, per Backtracking löst und den Pfad als Overlay anzeigt.">
+<style>
+  :root {
+    --bg: #0f1418;
+    --panel: #172027;
+    --panel2: #1d2830;
+    --line: #2a3742;
+    --text: #e6edf2;
+    --muted: #9fb0bd;
+    --blue: #0a66c2;
+    --blue2: #3fa2ff;
+    --path: rgba(0,160,255,.6);
+    --red: #ff5a5a;
+    --green: #39c27a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--blue2); }
+  code, kbd {
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .9em;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: .08em .4em;
+  }
+  kbd { border-bottom-width: 3px; }
+  header {
+    background: radial-gradient(1200px 400px at 20% -10%, rgba(10,102,194,.45), transparent 70%), var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
+  .hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; align-items: center; padding: 64px 0 56px; }
+  .hero h1 { font-size: 2.6rem; line-height: 1.15; margin: 0 0 14px; letter-spacing: -.02em; }
+  .hero h1 span { color: var(--blue2); }
+  .hero p.lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 26px; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; text-decoration: none; font-weight: 600; padding: 11px 20px; border-radius: 8px;
+    background: var(--blue); color: #fff; border: 1px solid var(--blue);
+  }
+  .btn:hover { background: #0b74de; }
+  .btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--blue2); }
+  .demo { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .demo svg { width: 100%; height: auto; display: block; }
+  .demo .cap { color: var(--muted); font-size: .85rem; text-align: center; margin-top: 8px; }
+  #trace { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw 4.5s ease-in-out infinite; }
+  @keyframes draw { 0% { stroke-dashoffset: 1000; } 55%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 1000; } }
+  @media (prefers-reduced-motion: reduce) { #trace { animation: none; stroke-dashoffset: 0; } }
+
+  nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(15,20,24,.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  nav.toc .wrap { display: flex; gap: 22px; overflow-x: auto; white-space: nowrap; padding-top: 12px; padding-bottom: 12px; }
+  nav.toc a { color: var(--muted); text-decoration: none; font-size: .95rem; }
+  nav.toc a:hover { color: var(--text); }
+
+  section { padding: 52px 0 8px; }
+  section h2 { font-size: 1.7rem; margin: 0 0 18px; letter-spacing: -.01em; }
+  section h3 { font-size: 1.15rem; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--muted); }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 6px; }
+  .card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+  .card .ico { font-size: 1.5rem; margin-bottom: 6px; }
+
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 18px 54px; }
+  ol.steps > li::before {
+    content: counter(s); position: absolute; left: 0; top: -2px; width: 36px; height: 36px; border-radius: 50%;
+    background: var(--blue); color: #fff; font-weight: 700; display: grid; place-items: center;
+  }
+  ol.steps > li strong { display: block; margin-bottom: 2px; }
+
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; background: var(--panel); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--panel2); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+
+  .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .legend .item { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .legend svg { width: 100%; height: 56px; display: block; margin-bottom: 8px; }
+
+  .note { background: var(--panel); border-left: 4px solid var(--blue2); border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .note.warn { border-left-color: #f0b429; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 16px; margin: 0 0 10px; }
+  details summary { cursor: pointer; padding: 14px 0; font-weight: 600; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "▸"; display: inline-block; width: 1.2em; color: var(--blue2); transition: transform .15s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  details > div { padding: 0 0 12px; }
+
+  pre { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 16px; }
+  pre code { background: none; border: 0; padding: 0; }
+
+  footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: .9rem; }
+
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: 1fr; padding: 44px 0 36px; }
+    .hero h1 { font-size: 2rem; }
+    .cards, .legend { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap hero">
+    <div>
+      <h1>Zip-Löser für <span>LinkedIn Zip</span></h1>
+      <p class="lead">Ein Tampermonkey-Userscript, das das Spielfeld von LinkedIn Zip ausliest, das Rätsel in Millisekunden löst und den kompletten Weg als Overlay direkt über das Feld legt.</p>
+      <div class="btns">
+        <a class="btn" href="https://github.com/torstenschuchardt-rgb/Zip-Loeser/raw/main/zip-loeser.user.js">Script installieren</a>
+        <a class="btn ghost" href="https://github.com/torstenschuchardt-rgb/Zip-Loeser">Quellcode auf GitHub</a>
+      </div>
+    </div>
+    <div class="demo">
+      <svg viewBox="-6 -6 252 252" role="img" aria-label="Beispiel: gelöstes 4x4-Zip-Feld">
+        <rect x="0" y="0" width="240" height="240" rx="10" fill="#f3f2ef"/>
+        <g stroke="#d6d3cc" stroke-width="1.5">
+          <line x1="60" y1="0" x2="60" y2="240"/><line x1="120" y1="0" x2="120" y2="240"/><line x1="180" y1="0" x2="180" y2="240"/>
+          <line x1="0" y1="60" x2="240" y2="60"/><line x1="0" y1="120" x2="240" y2="120"/><line x1="0" y1="180" x2="240" y2="180"/>
+        </g>
+        <g stroke="#222" stroke-width="6" stroke-linecap="round">
+          <line x1="60" y1="120" x2="120" y2="120"/>
+          <line x1="60" y1="180" x2="120" y2="180"/>
+        </g>
+        <g stroke="#ff4d4d" stroke-width="3" stroke-dasharray="4 3">
+          <line x1="60" y1="120" x2="120" y2="120"/>
+          <line x1="60" y1="180" x2="120" y2="180"/>
+        </g>
+        <polyline id="trace" fill="none" stroke="rgba(0,160,255,.6)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"
+          points="30,30 90,30 150,30 210,30 210,90 150,90 90,90 30,90 30,150 90,150 150,150 210,150 210,210 150,210 90,210 30,210"/>
+        <g font-family="system-ui, sans-serif" font-weight="700" font-size="20" text-anchor="middle" fill="#fff">
+          <circle cx="30" cy="30" r="17" fill="#111"/><text x="30" y="37">1</text>
+          <circle cx="210" cy="90" r="17" fill="#111"/><text x="210" y="97">2</text>
+          <circle cx="150" cy="150" r="17" fill="#111"/><text x="150" y="157">3</text>
+          <circle cx="30" cy="210" r="17" fill="#111"/><text x="30" y="217">4</text>
+        </g>
+      </svg>
+      <div class="cap">So sieht das Overlay aus: blauer Pfad, rot markierte Wände</div>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <a href="#was">Was ist das?</a>
+    <a href="#installation">Installation</a>
+    <a href="#bedienung">Bedienung</a>
+    <a href="#overlay">Overlay lesen</a>
+    <a href="#probleme">Probleme</a>
+    <a href="#technik">Technik</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="was">
+  <h2>Was ist das?</h2>
+  <p><strong>Zip</strong> ist eines der täglichen Denkspiele auf LinkedIn. Auf einem quadratischen Raster liegen nummerierte Felder. Man muss einen einzigen durchgehenden Weg ziehen, der bei der 1 beginnt, die Zahlen in aufsteigender Reihenfolge besucht, <em>jedes</em> Feld genau einmal betritt und auf der höchsten Zahl endet. Dicke Wände zwischen einzelnen Feldern dürfen nicht überquert werden.</p>
+  <p>Der Zip-Löser nimmt dir das Grübeln ab. Er läuft als Userscript direkt auf der Spielseite, liest das Raster aus dem Seitenaufbau aus und zeigt dir den fertigen Lösungsweg. Ziehen musst du ihn weiterhin selbst, das Script klickt nichts an.</p>
+
+  <div class="cards">
+    <div class="card"><div class="ico">🔍</div><h3>Auslesen</h3><p class="muted">Erkennt Rastergröße, Zahlen und Wände automatisch aus der LinkedIn-Seite.</p></div>
+    <div class="card"><div class="ico">⚡</div><h3>Lösen</h3><p class="muted">Backtracking mit cleveren Abkürzungen. Typische Felder sind in wenigen Millisekunden gelöst.</p></div>
+    <div class="card"><div class="ico">🗺️</div><h3>Anzeigen</h3><p class="muted">Halbtransparenter Pfad mit Schrittnummern direkt über dem Spielfeld, ein- und ausblendbar.</p></div>
+  </div>
+</section>
+
+<section id="installation">
+  <h2>Installation</h2>
+  <ol class="steps">
+    <li>
+      <strong>Tampermonkey installieren</strong>
+      Die Browser-Erweiterung gibt es für Chrome, Edge, Firefox, Opera und Safari unter <a href="https://www.tampermonkey.net/">tampermonkey.net</a>. In Chrome und Edge muss unter Umständen zusätzlich der Entwicklermodus in der Erweiterungsverwaltung aktiviert werden, damit Userscripts laufen dürfen.
+    </li>
+    <li>
+      <strong>Script installieren</strong>
+      Klicke auf <a href="https://github.com/torstenschuchardt-rgb/Zip-Loeser/raw/main/zip-loeser.user.js">Script installieren</a>. Tampermonkey erkennt die Datei und öffnet eine Installationsseite. Dort auf <em>Installieren</em> klicken.
+    </li>
+    <li>
+      <strong>Spiel öffnen</strong>
+      Rufe <a href="https://www.linkedin.com/games/zip">linkedin.com/games/zip</a> auf und starte das Rätsel. Unten links erscheint die Bedienleiste des Zip-Lösers.
+    </li>
+  </ol>
+  <div class="note">Alternativ kannst du in Tampermonkey über <em>Neues Script erstellen</em> den Inhalt von <code>zip-loeser.user.js</code> einfügen und speichern.</div>
+</section>
+
+<section id="bedienung">
+  <h2>Bedienung</h2>
+  <p>Sobald das Spielfeld auf der Seite erscheint, löst das Script es <strong>automatisch einmal</strong> und blendet den Weg ein. Danach steuerst du alles über die kleine dunkle Leiste unten links:</p>
+  <table>
+    <tr><th style="width:30%">Element</th><th>Funktion</th></tr>
+    <tr><td><strong>Lösen</strong></td><td>Liest das Feld neu aus und berechnet die Lösung. Sinnvoll, wenn das Feld beim automatischen Start noch nicht vollständig geladen war oder du ein neues Rätsel geöffnet hast.</td></tr>
+    <tr><td><kbd>Alt</kbd> + <kbd>Z</kbd></td><td>Tastenkürzel für <em>Lösen</em>, funktioniert überall auf der Seite.</td></tr>
+    <tr><td><strong>Ein/Aus</strong></td><td>Blendet das Overlay aus oder wieder ein, ohne neu zu rechnen. Praktisch, wenn du erst selbst probieren und nur bei Bedarf spicken willst.</td></tr>
+    <tr><td><strong>Statustext</strong></td><td>Zeigt an, was gerade passiert: <em>Löse 7x7 …</em>, <em>Gelöst in 12 ms, 8 Wandseiten erkannt</em> oder eine Fehlermeldung.</td></tr>
+  </table>
+  <p class="muted">Das Overlay passt sich an, wenn du das Fenster in der Größe änderst, und wird neu gezeichnet, falls LinkedIn das Spielfeld neu aufbaut.</p>
+</section>
+
+<section id="overlay">
+  <h2>Overlay lesen</h2>
+  <div class="legend">
+    <div class="item">
+      <svg viewBox="0 0 200 56"><polyline points="20,28 100,28 180,28" fill="none" stroke="rgba(0,160,255,.6)" stroke-width="16" stroke-linecap="round"/></svg>
+      <strong>Blauer Pfad</strong>
+      <p class="muted">Der Lösungsweg von der 1 bis zur höchsten Zahl. Ihm folgst du beim Ziehen.</p>
+    </div>
+    <div class="item">
+      <svg viewBox="0 0 200 56"><text x="100" y="38" text-anchor="middle" font-family="system-ui,sans-serif" font-size="26" fill="#3fa2ff">1 · 2 · 3 …</text></svg>
+      <strong>Kleine Zahlen</strong>
+      <p class="muted">Rechts oben in jeder Zelle steht, als wievielter Schritt sie betreten wird.</p>
+    </div>
+    <div class="item">
+      <svg viewBox="0 0 200 56"><line x1="30" y1="28" x2="170" y2="28" stroke="#ff4d4d" stroke-width="4" stroke-dasharray="6 4"/></svg>
+      <strong>Rot gestrichelt</strong>
+      <p class="muted">Die Wände, die das Script erkannt hat. Damit prüfst du auf einen Blick, ob die Wanderkennung stimmt.</p>
+    </div>
+  </div>
+</section>
+
+<section id="probleme">
+  <h2>Probleme und Lösungen</h2>
+
+  <details>
+    <summary>Die Bedienleiste erscheint gar nicht</summary>
+    <div>
+      <p>Prüfe im Tampermonkey-Menü, ob das Script aktiviert ist und auf der Seite als aktiv angezeigt wird. Die Adresse muss mit <code>https://www.linkedin.com/games/zip</code> beginnen. In Chrome und Edge den Entwicklermodus für Erweiterungen einschalten und die Seite neu laden.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>„Kein Spielfeld gefunden“</summary>
+    <div>
+      <p>Das Rätsel ist noch nicht gestartet oder noch nicht fertig geladen. Starte das Spiel, warte einen Moment und drücke dann <strong>Lösen</strong> bzw. <kbd>Alt</kbd>+<kbd>Z</kbd>. Hilft das nicht, hat LinkedIn vermutlich den Seitenaufbau geändert (siehe <a href="#technik">Technik</a>).</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>„Keine Lösung gefunden“</summary>
+    <div>
+      <p>Fast immer liegt es an der Wanderkennung: Eine Wand wurde übersehen oder eine Stelle fälschlich als Wand erkannt. Vergleiche die roten Linien mit den echten Wänden im Spiel. Die Meldung nennt dazu die Anzahl der erkannten Wandseiten (jede Wand zählt doppelt, einmal pro angrenzender Zelle).</p>
+      <p>Für eine genaue Analyse öffne die Entwicklerkonsole (<kbd>F12</kbd>, Reiter <em>Konsole</em>). Dort steht bei jedem Lösungsversuch ein Eintrag <code>[Zip-Löser]</code> mit Rastergröße, Zahlen, den Wänden je Zelle und der Rechenzeit.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>Das Overlay sitzt verschoben</summary>
+    <div>
+      <p>Einmal <strong>Lösen</strong> drücken oder die Fenstergröße kurz ändern. Das Overlay wird dann neu ausgerichtet.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>Das Overlay stört beim Spielen</summary>
+    <div>
+      <p>Mit <strong>Ein/Aus</strong> ausblenden. Klicks gehen ohnehin durch das Overlay hindurch, es blockiert das Spielfeld nicht.</p>
+    </div>
+  </details>
+</section>
+
+<section id="technik">
+  <h2>Wie es funktioniert</h2>
+
+  <h3>1. Spielfeld auslesen</h3>
+  <p>Das Script sucht das Element mit <code>data-testid="interactive-grid"</code> und darin alle Zellen mit <code>data-cell-idx</code>. Die Zahl der Zeilen ergibt sich aus den unterschiedlichen vertikalen Positionen der Zellen, nicht aus Klassennamen. Das ist robuster, weil LinkedIn seine CSS-Klassen regelmäßig neu vergibt. Die Zahlen kommen aus dem <code>aria-label</code> bzw. dem Text der Zelle.</p>
+
+  <h3>2. Wände erkennen</h3>
+  <p>Wände sind im Seitenaufbau nicht ausdrücklich beschriftet, sondern nur gezeichnet. Das Script untersucht deshalb jede Zelle samt aller Unterelemente und ihrer <code>::before</code>/<code>::after</code>-Pseudoelemente und wertet zwei Muster als Wand:</p>
+  <ul>
+    <li><strong>Dicke Rahmen</strong>: eine Rahmenlinie ab 3&nbsp;px Breite mit deckender Farbe.</li>
+    <li><strong>Schmale Balken am Rand</strong>: ein deckend gefülltes Element, das höchstens ein Viertel der Zelle dick, mindestens halb so lang wie die Zelle ist und nahe an einer Kante liegt.</li>
+  </ul>
+  <p>Runde Elemente (die Zahlenkreise) werden dabei ignoriert.</p>
+
+  <h3>3. Lösen</h3>
+  <p>Das Raster wird als Graph betrachtet: Jede Zelle ist mit ihren Nachbarn verbunden, sofern keine Wand dazwischen liegt. Gesucht ist ein Hamiltonpfad, der die Zahlen in der richtigen Reihenfolge berührt. Die Suche ist eine Tiefensuche mit Rückverfolgung, beschleunigt durch mehrere Prüfungen, die aussichtslose Zweige früh abschneiden:</p>
+  <table>
+    <tr><th style="width:30%">Prüfung</th><th>Idee</th></tr>
+    <tr><td>Parität</td><td>Färbt man das Raster wie ein Schachbrett, wechselt jeder Schritt die Farbe. Passen Start und Ziel farblich nicht zur Feldanzahl, ist das Rätsel unlösbar, und die Suche startet gar nicht erst.</td></tr>
+    <tr><td>Reihenfolge</td><td>Eine Zahlenzelle darf nur betreten werden, wenn genau diese Zahl als nächste dran ist. Das Zielfeld erst ganz am Schluss.</td></tr>
+    <tr><td>Grad-Check</td><td>Jedes noch freie Feld braucht mindestens zwei erreichbare Nachbarn (das Zielfeld einen). Sonst wäre es eine Sackgasse.</td></tr>
+    <tr><td>Zusammenhang</td><td>Alle freien Felder müssen vom aktuellen Kopf des Pfades aus noch erreichbar sein. Zerfällt das Restfeld in Inseln, wird sofort zurückgegangen.</td></tr>
+    <tr><td>Reihenfolge der Versuche</td><td>Nachbarn mit den wenigsten freien Ausgängen werden zuerst probiert (Warnsdorff-Regel). Dadurch findet die Suche meist ohne viele Umwege zum Ziel.</td></tr>
+  </table>
+
+  <h3>4. Anzeigen</h3>
+  <p>Der Pfad wird als SVG über das Spielfeld gelegt. Das SVG ignoriert Mausereignisse (<code>pointer-events: none</code>), deshalb bleibt das Spiel voll bedienbar. Ein <code>MutationObserver</code> wartet darauf, dass LinkedIn als Single-Page-App das Spielfeld einblendet, und zeichnet das Overlay neu, falls es dabei entfernt wird.</p>
+
+  <div class="note warn">LinkedIn kann den Aufbau der Spielseite jederzeit ändern. Wenn das Script plötzlich kein Feld mehr findet oder Wände falsch erkennt, liegt es fast sicher daran. Der Konsolen-Eintrag <code>[Zip-Löser]</code> hilft dann beim Anpassen.</div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Zip-Löser, Tampermonkey-Userscript · <a href="https://github.com/torstenschuchardt-rgb/Zip-Loeser">github.com/torstenschuchardt-rgb/Zip-Loeser</a><br>
+    Inoffizielles Hilfsmittel, nicht mit LinkedIn verbunden.
+  </div>
+</footer>
+
+</body>
+</html>

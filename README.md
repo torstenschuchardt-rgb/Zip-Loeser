@@ -2,10 +2,12 @@
 
 Tampermonkey-Userscript für das LinkedIn-Spiel **Zip**. Liest das Spielfeld aus (Zahlen und Wände), löst es per Backtracking und blendet den Pfad als Overlay über dem Feld ein.
 
+**Ausführliche Erklärung und Bedienungsanleitung:** https://torstenschuchardt-rgb.github.io/Zip-Loeser/
+
 ## Installation
 
 1. Tampermonkey im Browser installieren.
-2. `zip-loeser.user.js` öffnen und in Tampermonkey installieren.
+2. [Script installieren](https://github.com/torstenschuchardt-rgb/Zip-Loeser/raw/main/zip-loeser.user.js), Tampermonkey öffnet die Installationsseite.
 3. https://www.linkedin.com/games/zip aufrufen.
 
 ## Bedienung
